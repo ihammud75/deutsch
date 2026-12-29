@@ -68,7 +68,7 @@ function actx() {
   if (AU.ctx.state !== 'running') AU.ctx.resume().catch(() => { });
   return AU.ctx;
 }
-const url = id => id[0] === 'E' ? 'e/' + id.slice(1) + '.ogg' : (T[id.slice(0, 9)] && T[id.slice(0, 9)][4] ? 'b/' : 'a/') + id + '.ogg';
+const url = id => id[0] === 'E' ? 'e/' + id.slice(1) + '.ogg' : ['a/', 'b/', 'c/'][(T[id.slice(0, 9)] || [])[4] || 0] + id + '.ogg';
 async function clip(id) {
   if (AU.buf.has(id)) return AU.buf.get(id);
   const r = await fetch(url(id)); if (!r.ok) throw new Error('no sound');
