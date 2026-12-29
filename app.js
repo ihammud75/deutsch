@@ -181,7 +181,7 @@ function homePage() {
   return h + '<div style="height:24px"></div></div>';
 }
 
-const row = i => { const s = D.sent[i]; return `<div class="s" data-i="${i}"><button class="pl" data-a="ps" aria-label="اسمعها">${I.play}</button><div class="tx" data-a="open"><div class="de">${s.r ? '<span class="star">★</span>' : ''}<span class="dd">${seg(s.de)}</span>${s.pl ? ` <span class="pls">${esc(s.pl)}</span>` : ''}</div><div class="en">${esc(s.en)}</div></div><button class="mc" data-a="sp" aria-label="احكيها">${I.mic}</button></div>`; };
+const row = (i, ar) => { const s = D.sent[i]; return `<div class="s" data-i="${i}"><button class="pl" data-a="ps" aria-label="اسمعها">${I.play}</button><div class="tx" data-a="open"><div class="de">${s.r ? '<span class="star">★</span>' : ''}<span class="dd">${seg(s.de)}</span>${s.pl ? ` <span class="pls">${esc(s.pl)}</span>` : ''}</div><div class="en"${ar ? ' dir="rtl" style="text-align:right"' : ''}>${esc(ar ? s.ar : s.en)}</div></div><button class="mc" data-a="sp" aria-label="احكيها">${I.mic}</button></div>`; };
 function stepPage(s) {
   let h = top(place(s.id), `<span class="pg">صفحة ${s.p}</span>`) + `<div class="sb"><h2>${esc(s.t)}</h2><p>${esc(s.de)}</p><p dir="rtl">${esc(s.ar)}</p></div>`;
   let bi = 0;
@@ -193,7 +193,7 @@ function stepPage(s) {
     else if (b.k === 'head') h += `<div class="hd"><span>${esc(b.h)}</span></div>`;
     else if (b.k === 'table') h += `<div class="tw"><table><thead><tr>${b.h.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.w.map(r => `<tr>${r.map(c => `<td${c.p !== undefined ? ` data-p="${c.p}"` : ''}>${seg(c.c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     else if (b.k === 'try') h += `<div class="try"><div class="hd"><span>Try it</span></div>${b.i.map((q, j) => `<div class="tq"><div>${esc(q.n)}. ${seg(q.t)}</div><div class="a" data-b="${n}" data-j="${j}"><button class="sh" data-a="show">فرجيني الجواب</button></div></div>`).join('')}</div>`;
-    else { const t = b.h || (b.k === 'words' ? 'Words' : b.k === 'examples' ? 'Examples' : 'Everyday chunks'); h += `<section class="lst"><div class="hd"><span>${esc(t)}</span><button class="all" data-a="all">${I.play}اسمعها كلها</button></div>${b.i.map(row).join('')}</section>`; }
+    else { const t = b.h || (b.k === 'words' ? 'Words' : b.k === 'examples' ? 'Examples' : 'Everyday chunks'); h += `<section class="lst"><div class="hd"><span>${esc(t)}</span><button class="all" data-a="all">${I.play}اسمعها كلها</button></div>${b.i.map(i => row(i)).join('')}</section>`; }
   });
   h += `<section class="why"><h3>ليش؟</h3><form class="asker" data-s="${s.id}"><input name="q" autocomplete="off" enterkeyhint="search" placeholder="اسأل عن أي شي بهالـ Step" aria-label="سؤالك"><button type="button" class="ic" data-a="askmic" aria-label="احكي سؤالك">${I.mic}</button></form><div class="out"></div>${(s.q || []).map((q, i) => qa(q[0], q[1], s.id, i)).join('')}</section>`;
   const i = D.steps.indexOf(s), nx = D.steps[i + 1];
@@ -223,30 +223,48 @@ function practice(next) {
 
 /* ---------- questions ---------- */
 const AR = s => s.toLowerCase().normalize('NFC').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
-const STOP = new Set('شو ليش كيف وين ايمت ايمتي هي هو هاد هيك هون مع من على عن في ما مو لا يعني كلمه الكلمه جمله حرف بكلمه بالالماني الماني هالكلمه مرات مره بين و او يا هل انه انو اذا عم بدي بقول بتنقال بتجي تجي لما ازا هدول هالشي شي كل'.split(' '));
-const toks = s => (AR(s).match(/[a-zäöüß']+|[\u0621-\u064A]+/g) || []).map(w => /[\u0621]|[\u0622-\u064A]/.test(w) && w.length > 4 ? w.replace(/^(وال|بال|فال|كال|لل|ال)/, '') : w).filter(w => w && !STOP.has(w));
-let IDX = null;
+const STOP = new Set('شو ليش كيف وين ايمت ايمتي ايمتا هي هو هاد هيك هون مع من علي عن في ما مو لا يعني كلمه الكلمه هالكلمه حرف جمله بالالماني الماني الماني مرات مره بين و او يا هل انه انو اذا عم بدي بقول بينقال بتنقال بيقولوا بتجي بيجي بيجوا تجي لما ازا هدول هالشي شي كل فيها فيه ولا بعمل اعمل بعرف بستخدم استخدم منستخدم الفرق فرق هلا لحالها لحاله دايما كان بكون بتكون بيكون انا انت معها معه'.split(' '));
+const stem = w => { let x = w; if (x.length > 4) x = x.replace(/^(وال|بال|فال|كال|هال|عال|لل|ال)/, ''); if (x.length > 4) x = x.replace(/^(بت|بي|من|مت)/, ''); else if (x.length > 3) x = x.replace(/^[بو]/, ''); return x.length > 3 ? x.replace(/(ها|هن|هم|ين|ون|وا|ات|ه|ي)$/, '') : x; };
+const toks = s => (AR(s).match(/[a-zäöüß']+|[\u0621-\u064A]+|\d+/g) || []).filter(w => !STOP.has(w)).flatMap(w => { if (/[\u0621-\u064A]/.test(w)) return [stem(w)]; const k = D.low[w], b = k && D.words[k].b; return b && D.words[b] ? [w, '=' + D.words[b].w.toLowerCase()] : k ? [w, '=' + w] : [w]; }).filter(Boolean);
+let IDX = null, SDX = null;
+const kind = q => { const a = AR(q); return /^\s*(ليش)/.test(a) ? 1 : /^\s*(ايمت)/.test(a) ? 2 : /الفرق/.test(a) ? 3 : /^\s*(كيف)/.test(a) ? 4 : /شو يعني|شو معن/.test(a) ? 5 : 0; };
+const weigh = docs => { const df = {}; for (const d of docs) for (const w of new Set([...d.t, ...(d.b || [])])) df[w] = (df[w] || 0) + 1; return w => Math.log(1 + docs.length / (1 + (df[w] || 0))); };
 function index() {
   if (IDX) return IDX; const docs = [];
-  for (const s of D.steps) (s.q || []).forEach(q => docs.push({ s: s.id, q: q[0], a: q[1], t: toks(q[0]), b: toks(q[1].map(plain).join(' ')) }));
-  for (const [k, r] of Object.entries(D.rules)) { if (k[1] === ':' || k === 'plain' || k === 'mark' || !D.ruleq[k]) continue; docs.push({ s: r[2], q: D.ruleq[k], a: [r[1]], t: toks(D.ruleq[k]), b: toks(plain(r[1])) }); }
-  const df = {}; for (const d of docs) for (const w of new Set([...d.t, ...d.b])) df[w] = (df[w] || 0) + 1;
-  return IDX = { docs, idf: w => Math.log(1 + docs.length / (1 + (df[w] || 0))) };
+  for (const s of D.steps) {
+    (s.q || []).forEach(q => docs.push({ s: s.id, q: q[0], a: q[1], t: toks(q[0]), b: toks(q[1].map(plain).join(' ')), k: kind(q[0]) }));
+    if (s.x) docs.push({ s: s.id, q: s.ar, a: s.x, t: toks(s.ar + ' ' + s.t.replace(/[^\x00-\x7F]/g, '') + ' ' + s.de), b: toks(s.x.map(plain).join(' ')), k: 0, x: 1 });
+  }
+  for (const [k, r] of Object.entries(D.rules)) if (D.ruleq[k]) docs.push({ s: r[2], q: D.ruleq[k], a: [r[1]], t: toks(D.ruleq[k]), b: toks(plain(r[1])), k: kind(D.ruleq[k]) });
+  return IDX = { docs, idf: weigh(docs) };
 }
-function near(a, b) { if (a === b) return 1; const n = Math.min(a.length, b.length); if (n < 4) return 0; if (a.startsWith(b) || b.startsWith(a)) return .7; let i = 0; while (i < n && a[i] === b[i]) i++; return i >= 4 && i >= n - 2 ? .55 : 0; }
+function near(a, b) { if (a === b) return 1; if (a[0] === '=' || b[0] === '=') return 0; const n = Math.min(a.length, b.length); if (n < 3 || /[a-z]/.test(a)) return 0; if (a.startsWith(b) || b.startsWith(a)) return .75; if (n < 4) return 0; let i = 0; while (i < n && a[i] === b[i]) i++; return i >= n - 1 ? .5 : 0; }
+const best = (a, l) => { let m = 0; for (const b of l) { const v = near(a, b); if (v > m) m = v; if (m === 1) break; } return m; };
 function seek(q, sid) {
-  const w = toks(q), x = index(); if (!w.length) return [];
+  const w = toks(q), x = index(), kq = kind(q); if (!w.length) return [];
+  const all = w.reduce((s, a) => s + x.idf(a) * (a[0] === '=' ? .6 : 1), 0);
   return x.docs.map(d => {
-    let v = 0; for (const a of w) { let m = 0; for (const b of d.t) m = Math.max(m, near(a, b)); let n = 0; for (const b of d.b) n = Math.max(n, near(a, b)); v += x.idf(a) * Math.max(m * (/[a-z]/.test(a) ? 1.6 : 1), n * .45); }
-    return { ...d, v: v * (d.s === sid ? 1.25 : 1) };
-  }).filter(d => d.v > 1.6).sort((a, b) => b.v - a.v).slice(0, 5);
+    let v = 0; for (const a of w) v += x.idf(a) * (a[0] === '=' ? .6 : 1) * Math.max(best(a, d.t) * (d.x ? .9 : 1), best(a, d.b) * (d.x ? .6 : .42));
+    if (!d.x) v /= 1 + Math.max(0, d.t.length - w.length) * .035; if (d.x && v / all > .8) v *= 1.3; if (kq && d.k === kq) v *= 1.12; if (d.s === sid) v *= 1.2; return { ...d, v, r: v / all };
+  }).filter(d => d.v > 1.5 && d.r > .2).sort((a, b) => b.v - a.v).slice(0, 5);
+}
+function seekS(q, n = 4) {                                  // sentences of the book by their Arabic meaning
+  if (!SDX) { const seen = new Set(); const l = []; D.sent.forEach((e, i) => { const t = plain(e.de); if (!e.ar || !e.a || seen.has(t)) return; seen.add(t); l.push({ i, t: toks(e.ar), one: e.de.filter(x => x.k !== undefined).length < 2 }); }); SDX = { l, idf: weigh(l) }; }
+  const w = toks(q.replace(/كيف|بقول|بقولو?ا?|بينقال|بالألماني|بالالماني|شو|يعني/g, ' ')); if (!w.length) return [];
+  const all = w.reduce((s, a) => s + SDX.idf(a), 0);
+  return SDX.l.map(d => { let v = 0; for (const a of w) v += SDX.idf(a) * best(a, d.t); return { i: d.i, r: v / all / (1 + Math.max(0, d.t.length - w.length) * .06) }; }).filter(d => d.r > .42).sort((a, b) => b.r - a.r).slice(0, n);
 }
 function wordsIn(q) { const r = []; for (const m of q.matchAll(/[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß'-]*/g)) { const k = D.words[m[0]] ? m[0] : D.low[m[0].toLowerCase()]; if (k && m[0].length > 1 && !r.includes(k)) r.push(k); } return r; }
 function answer(q, sid, box) {
-  const ws = wordsIn(q).slice(0, 3), r = seek(q, sid), best = r[0]; let h = '';
-  const pron = /لفظ|تنقرا|بتنقر|صوت|طويل|قصير|تشديد|بينقر|تنطق/.test(AR(q)), art = /der|die|das|مذكر|مونث|اداه/.test(AR(q));
-  if (ws.length && (pron || !best || best.v < 5)) h += ws.map(k => `<div class="box"><h4><bdi dir="ltr">${head1(k)}</bdi><span>${esc(D.words[k].ar)}</span></h4>${pron ? whySound(k) : art && D.words[k].r ? `<p>${segA(D.words[k].r)}</p>` : ''}<button class="src" data-a="ow" data-k="${esc(k)}">افتح الكلمة</button></div>`).join('');
-  h += r.map((d, i) => `<div class="qa${i === 0 && d.v > 4 && !pron ? ' op' : ''}"><button data-a="qa" aria-expanded="${i === 0 && d.v > 4 && !pron}"><span>${bidi(d.q)}</span></button><div class="ans"${i === 0 && d.v > 4 && !pron ? '' : ' hidden'}>${d.a.map(l => `<p>${segA(l)}</p>`).join('')}<p><button class="src" data-go="s/${d.s}">${placeP(d.s)}</button></p></div></div>`).join('');
+  const wa = wordsIn(q), r = seek(q, sid), b0 = r[0], a = AR(q); let h = '';
+  const pron = /لفظ|تنقرا|بتنقر|صوت|طويل|قصير|تشديد|بينقر|تنطق|نسمع|اخره? هيك|اخرها هيك/.test(a), art = /مذكر|مونث|محايد|اداه|جنس/.test(a) || /ليش.*(der|die|das)/.test(a);
+  const ws = wa.length > 2 ? [] : wa.filter(k => pron ? D.words[k].t && k.length > 1 && !['der', 'die', 'das'].includes(k) : art ? D.words[k].r : k.length > 3).slice(0, 2);
+  const how = /كيف (بقول|بينقال|منقول|بيقول|بتنقال|احكي|بحكي)|بالالماني/.test(a) && !ws.length, say1 = how || (!ws.length && (!b0 || b0.r < .5)) ? seekS(q) : [];
+  const sure = b0 && b0.r > .5 && !(how && say1.length);
+  if (ws.length && (pron || art || !sure)) h += ws.map(k => `<div class="box"><h4><bdi dir="ltr">${head1(k)}</bdi><span>${esc(D.words[k].ar)}</span></h4>${pron ? whySound(k) : art && D.words[k].r ? `<p>${segA(D.words[k].r)}</p>` : ''}<button class="src" data-a="ow" data-k="${esc(k)}">افتح الكلمة</button></div>`).join('');
+  if (say1.length) h += `<div class="box in"><h4>هيك بتنقال</h4>${say1.map(x => row(x.i, 1)).join('')}</div>`;
+  const op = i => i === 0 && sure && !(ws.length && pron);
+  h += r.map((d, i) => `<div class="qa${op(i) ? ' op' : ''}"><button data-a="qa" aria-expanded="${op(i)}"><span>${bidi(d.q)}</span></button><div class="ans"${op(i) ? '' : ' hidden'}>${d.a.map(l => `<p>${segA(l)}</p>`).join('')}<p><button class="src" data-go="s/${d.s}">${placeP(d.s)}</button></p></div></div>`).join('');
   h += `<div class="box"><p>${h ? 'مو هاد قصدك؟' : 'ما لقيت جواب جاهز لهالسؤال.'} ابعته لكلود، ومعه مكانك بالكتاب.</p><div class="two"><button data-a="claude" data-q="${esc(q)}" data-s="${sid || ''}">ابعته لكلود</button><button data-a="copyq" data-q="${esc(q)}" data-s="${sid || ''}">انسخه</button></div></div>`;
   box.innerHTML = h;
 }
@@ -457,7 +475,10 @@ function findPage() {
   q.oninput = () => {
     const s = q.value.trim(), n = nrm(s), a = AR(s); if (!s) { r.innerHTML = ''; return; } const ar = /[\u0600-\u06ff]/.test(s);
     const l = Object.entries(D.words).filter(([, w]) => !w.l).map(([k, w]) => { let v = 0; if (ar) { const x = AR(w.ar); v = x === a ? 9 : x.split(/[؛، ]+/).includes(a) ? 7 : x.includes(a) ? 3 : 0; } else { const g = nrm(w.w), e = w.en.toLowerCase(), t = s.toLowerCase(); v = g === n ? 10 : g.startsWith(n) ? 7 : e === t || e === 'to ' + t ? 8 : e.split(/[^a-z']+/).includes(t) ? 6 : g.includes(n) && n.length > 2 ? 4 : e.includes(t) && t.length > 2 ? 2 : 0; } return [k, w, v - w.w.length * .03 - (w.b ? .5 : 0)]; }).filter(x => x[2] > .9).sort((x, y) => y[2] - x[2]).slice(0, 40);
-    r.innerHTML = l.length ? l.map(([k, w]) => `<div class="mw" data-k="${esc(k)}"><button class="pl" data-a="pw" aria-label="اسمعها">${I.play}</button><div class="tx" data-a="ow"><b>${head1(k)}</b><small>${esc(w.en)} <bdi>${esc(w.ar)}</bdi></small></div></div>`).join('') : '<div class="mt"><b>مو موجودة بكتابك</b>جرّب كلمة تانية أو جزء منها.</div>';
+    r.innerHTML = l.length ? l.map(([k, w]) => `<div class="mw" data-k="${esc(k)}"><button class="pl" data-a="pw" aria-label="اسمعها">${I.play}</button><div class="tx" data-a="ow"><b>${head1(k)}</b><small>${esc(w.en)} <bdi>${esc(w.ar)}</bdi></small></div></div>`).join('') : '';
+    const sn = ar ? seekS(s, 8).map(x => x.i) : s.length > 2 ? D.sent.map((e, i) => [e, i]).filter(([e]) => e.a && e.de.filter(x => x.k !== undefined).length > 1 && (plain(e.de).toLowerCase().includes(s.toLowerCase()) || (e.en || '').toLowerCase().includes(s.toLowerCase()))).slice(0, 8).map(x => x[1]) : [];
+    if (sn.length) r.innerHTML += `<div class="h5">جمل من كتابك</div>${sn.map(i => row(i, ar)).join('')}`;
+    if (!l.length && !sn.length) r.innerHTML = '<div class="mt"><b>مو موجودة بكتابك</b>جرّب كلمة تانية أو جزء منها.</div>';
   };
 }
 
