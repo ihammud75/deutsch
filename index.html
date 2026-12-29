@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>كتابي الألماني</title>
-<meta name="description" content="كتاب German A1 Step by Step: اكبس على أي كلمة لتسمعها وتعرف ليش بتنلفظ هيك.">
+<title>My German book</title>
+<meta name="description" content="German A1 Step by Step: tap any word to hear it and to find out why it sounds like that.">
 <meta name="theme-color" content="#1D2B6B">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/app-192.png" type="image/png">
@@ -13,16 +13,16 @@
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script>
-try { const s = JSON.parse(localStorage.getItem('deutsch.v1') || '{}'); const t = s.th || 'auto';
+try { const s = JSON.parse(localStorage.getItem('deutsch.v1') || '{}'); const t = s.th || 'auto', r = document.documentElement; if (s.lang === 'ar') { r.lang = 'ar'; r.dir = 'rtl'; }
   document.documentElement.dataset.th = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t; } catch (e) { document.documentElement.dataset.th = 'light'; }
 </script>
 </head>
 <body>
-<main id="page" tabindex="-1"><p class="boot">عم افتح الكتاب…</p></main>
-<nav id="tabs" aria-label="الأقسام"></nav>
+<main id="page" tabindex="-1"><p class="boot">…</p></main>
+<nav id="tabs" aria-label="Sections"></nav>
 <div id="bar" hidden></div>
 <div id="veil" hidden></div>
-<section id="sheet" role="dialog" aria-modal="true" aria-label="شرح" hidden></section>
+<section id="sheet" role="dialog" aria-modal="true" aria-label="Explanation" hidden></section>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body>

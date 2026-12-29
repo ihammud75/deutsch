@@ -1,5 +1,5 @@
-// بيحفظ الكتاب على الجوال، فبيفتح بلا نت. كل ما تغيّر شي، زيد الرقم.
-const V = 'deutsch-1', SOUND = 'deutsch-sound';
+// keeps the book on the phone, so it opens without internet. Raise the number with every change.
+const V = 'deutsch-2', SOUND = 'deutsch-sound';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'data.json', 'times.json', 'manifest.webmanifest', 'icons/app-192.png', 'icons/app-512.png', 'icons/app-mask.png',
   'fonts/fira-sans-latin-400-normal.woff2', 'fonts/fira-sans-latin-500-normal.woff2', 'fonts/fira-sans-latin-700-normal.woff2',
   'fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2', 'fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2', 'fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2'];
