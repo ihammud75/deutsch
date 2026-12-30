@@ -6,7 +6,7 @@ let D = null, T = {};
 
 /* ---------- what stays on this phone ---------- */
 const KEY = 'deutsch.v1';
-let me = { last: '0.1', done: {}, mk: {}, th: 'auto', lang: 'en', ev: 0, echo: 1, slow: 0, off: {}, tr: {}, pf: 0 };
+let me = { last: '0.1', done: {}, mk: {}, th: 'auto', lang: 'en', ev: 0, echo: 1, slow: 0, off: {}, tr: {}, pf: 0, sp: 0 };
 try { me = { ...me, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { /* first visit */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch (e) { /* storage is full or closed */ } };
 
@@ -104,10 +104,30 @@ function sing(buf, lights = [], btn = null) {
     if (lights.length) tick();
   });
 }
-function phone(text, slow) {                               // the phone's own voice, only when the real one cannot be reached
+/* longer without a deeper voice: small overlapping pieces, each laid where it fits the one before best (WSOLA) */
+function longer(x, sr, k) {
+  const H = Math.round(sr * .012), W = 2 * H, S = Math.round(sr * .01), n = Math.floor(x.length * k), y = new Float32Array(n + W), w = new Float32Array(W); for (let j = 0; j < W; j++) w[j] = .5 - .5 * Math.cos(2 * Math.PI * j / W);
+  for (let o = 0, prev = 0; o < n; o += H) {
+    let a = Math.round(o / k);
+    if (o) {
+      const c = prev + H; let best = -1e9, bi = a, lo = Math.max(0, a - S), hi = Math.min(x.length - W, a + S);
+      for (let i = lo; i <= hi; i += 3) { let z = 0, e = 1e-6; for (let j = 0; j < W; j += 5) { const u = x[i + j]; z += u * (x[c + j] || 0); e += u * u; } z /= Math.sqrt(e); if (z > best) { best = z; bi = i; } }
+      a = bi;
+    }
+    for (let j = 0; j < W; j++) y[o + j] += (x[a + j] || 0) * (o || j >= H ? w[j] : 1);
+    prev = a;
+  }
+  return y.subarray(0, n);
+}
+const LONG = 1.3, lvl = slow => Math.min(2, (me.sp || 0) + (slow ? 1 : 0));      // 0 normal, 1 slow, 2 very slow
+async function clipAt(id, lv) {
+  if (!lv) return clip(id); if (lv < 2) return clip(id + 's'); if (AU.buf.has(id + 'z')) return AU.buf.get(id + 'z');
+  const b = await clip(id + 's'), y = longer(b.getChannelData(0), b.sampleRate, LONG), z = actx().createBuffer(1, y.length, b.sampleRate); z.copyToChannel(y, 0); AU.buf.set(id + 'z', z); return z;
+}
+function phone(text, lv) {                               // the phone's own voice, only when the real one cannot be reached
   return new Promise(done => {
     if (!window.speechSynthesis) return done(false);
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = slow ? .6 : .9; u.onend = () => done(true); u.onerror = () => done(false); speechSynthesis.speak(u);
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = [.9, .6, .45][lv]; u.onend = () => done(true); u.onerror = () => done(false); speechSynthesis.speak(u);
   });
 }
 /* kind: element with data-c places (sentence) or letters (word) */
@@ -115,24 +135,24 @@ async function say(id, slow, text, btn, root) {
   if (btn && AU.btn === btn) { hush(); return false; }
   hush(); const my = AU.n; actx();
   if (btn) { btn.classList.add('on1'); AU.btn = btn; }
-  let b;
-  try { b = await clip(id + (slow ? 's' : '')); } catch (e) {
+  let b; const lv = lvl(slow), f = lv > 1 ? LONG : 1;
+  try { b = await clipAt(id, lv); } catch (e) {
     if (my !== AU.n) return false;
-    const ok = await phone(text, slow); if (btn) btn.classList.remove('on1');
+    const ok = await phone(text, lv); if (btn) btn.classList.remove('on1');
     if (!ok) toast(navigator.onLine ? L('This sound is not here yet. Try again in a moment.', 'هالصوت لسا ما وصل. جرّب بعد شوي.') : L('You are offline, and this sound is not on your phone yet.', 'ما في نت، وهالصوت لسا مو محفوظ على جوالك.'));
     return ok;
   }
   if (my !== AU.n) return false;
-  const t = T[id], m = t && t[slow ? 3 : 2]; let li = [];
+  const t = T[id], m = t && t[lv ? 3 : 2]; let li = [];
   if (root && m) {
     if (root.classList.contains('big')) { const e = $$('.lt', root); if (m.length === e.length + 1) li = e.map((x, i) => [x, m[i], m[i + 1]]).filter(x => x[2] > x[1]); }
     else {
       const e = $$('[data-c]', root);
-      if (e.length === 1 && m.length && typeof m[0] === 'number' && root.dataset.one) li = [[e[0], 0, t[slow ? 1 : 0]]];
+      if (e.length === 1 && m.length && typeof m[0] === 'number' && root.dataset.one) li = [[e[0], 0, t[lv ? 1 : 0]]];
       else for (let i = 0; i < m.length; i += 4) { const x = e.find(y => +y.dataset.c < m[i + 1] && +y.dataset.e > m[i] && m[i] >= 0); if (x) li.push([x, m[i + 2], m[i + 3]]); }
     }
   }
-  return sing(b, li, btn);
+  return sing(b, f > 1 ? li.map(([x, a, z]) => [x, a * f, z * f]) : li, btn);
 }
 const sayS = (i, slow, btn, root) => { const s = D.sent[i]; if (root) root.dataset.one = s.de.filter(x => x.k !== undefined).length === 1 ? 1 : ''; return say(s.a, slow, plain(s.de), btn, root); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -156,7 +176,7 @@ async function playList(box) {
     const ok = await sayS(+r.dataset.i, me.slow, $('.pl', r), $('.de', r)); const s = D.sent[+r.dataset.i];
     if (my !== LIST.n) return;
     if (!ok) return stopList();
-    const t = T[s.a]; await wait(me.echo ? 700 + (t ? t[0] : 1200) * 1.5 : 500);
+    const t = T[s.a], lv = lvl(me.slow); await wait(me.echo ? 700 + (t ? [t[0] * 1.5, t[1] * 1.2, t[1] * LONG][lv] : 1800) : 500);
     if (me.ev && s.v && my === LIST.n) { await english(s.v, null, s.en); if (my !== LIST.n) return; await wait(600); }
   }
   if (my === LIST.n) stopList();
@@ -366,6 +386,7 @@ function setPage() {
   const s3 = (k, a) => `<div class="seg3">${a.map(([v, n]) => `<button data-a="set" data-k="${k}" data-v="${v}" class="${String(me[k]) === String(v) ? 'is' : ''}">${n}</button>`).join('')}</div>`;
   const btn = (a, t) => `<button class="wide se" data-a="${a}" style="margin-top:10px">${t}</button>`;
   return top(L('Settings', 'الإعدادات')) + `<div class="set"><h3>${L('Language', 'اللغة')}</h3>${s3('lang', [['en', 'English'], ['ar', 'عربي']])}
+  <h3>${L('Speed of the German voice', 'سرعة الصوت الألماني')}</h3><p>${L('For every word and every sentence. The button Slowly goes one step slower.', 'لكل كلمة وكل جملة. وزر «على مهل» بيبطّي درجة كمان.')}</p><div style="margin-top:10px">${s3('sp', [['0', L('Normal', 'عادي')], ['1', L('Slow', 'أبطأ')], ['2', L('Very slow', 'أبطأ بكتير')]])}</div>
   <h3>${L('English voice', 'صوت إنجليزي')}</h3><p>${L('After every German word or sentence, a voice says the meaning in English.', 'بعد كل كلمة أو جملة ألمانية، صوت بيقول معناها بالإنجليزي.')}</p><div style="margin-top:10px">${s3('ev', [['1', L('On', 'شغّال')], ['0', L('Off', 'مطفي')]])}</div>
   <h3>${L('Colours', 'لون التطبيق')}</h3>${s3('th', [['auto', L('Like the phone', 'متل الجوال')], ['light', L('Light', 'فاتح')], ['dark', L('Dark', 'داكن')]])}
   <h3>${L('Sound without internet', 'الصوت بلا نت')}</h3><p>${L(`Every sound you hear stays on your phone. You can also get all of them at once, about ${mbs()} MB.`, `كل صوت بتسمعه بينحفظ لحاله. وفيك تنزّلهم كلهم مرة وحدة، حوالي ${mbs()} ميغا.`)}</p>${btn('getall', L('Get all sounds', 'نزّل كل الأصوات'))}<div class="prog" hidden><i></i></div>
@@ -638,7 +659,7 @@ document.addEventListener('click', e => {
     case 'claude': toClaude(b.dataset.q, b.dataset.s, o && o.k, 0, b.dataset.i); break;
     case 'copyq': toClaude(b.dataset.q, b.dataset.s, o && o.k, 1, b.dataset.i); break;
     case 'find': history.pushState({}, ''); findPage(); scrollTo(0, 0); break;
-    case 'set': { const k = b.dataset.k; me[k] = k === 'ev' ? +b.dataset.v : b.dataset.v; save(); if (k === 'th') theme(); if (k === 'lang') { EN = me.lang !== 'ar'; langNow(); } route(); break; }
+    case 'set': { const k = b.dataset.k; me[k] = k === 'ev' || k === 'sp' ? +b.dataset.v : b.dataset.v; save(); if (k === 'th') theme(); if (k === 'lang') { EN = me.lang !== 'ar'; langNow(); } const y0 = scrollY; route(); if (k !== 'lang') scrollTo(0, y0); if (k === 'sp') sayS(D.sent.findIndex(e => e.a && plain(e.de) === 'Ich lerne Deutsch.'), 0); break; }
     case 'getall': getAll(b); break;
     case 'wipe': if (b.dataset.sure) { me = { ...me, done: {}, mk: {}, off: {}, tr: {}, last: '0.1' }; save(); b.dataset.sure = ''; b.textContent = L('Deleted', 'انمسحوا'); } else { b.dataset.sure = 1; b.textContent = L('Sure? Tap again to delete them', 'متأكد؟ اكبس مرة تانية ليروحوا'); } break;
     case 'inst': if (inst) { inst.prompt(); inst.userChoice.then(() => { inst = null; route(); }); } break;
